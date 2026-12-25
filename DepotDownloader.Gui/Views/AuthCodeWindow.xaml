@@ -1,0 +1,54 @@
+<Window x:Class="DepotDownloader.Gui.Views.AuthCodeWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Steam Guard Authentication"
+        Width="420"
+        SizeToContent="Height"
+        WindowStartupLocation="CenterOwner"
+        ResizeMode="NoResize"
+        ShowInTaskbar="False">
+  <Border Padding="20" Background="{StaticResource BgPanelBrush}">
+    <StackPanel>
+      <TextBlock x:Name="TitleText"
+                 Text="Steam Guard Code Required"
+                 FontSize="17"
+                 FontWeight="SemiBold"
+                 Margin="0,0,0,6" />
+      <TextBlock x:Name="PromptText"
+                 Text="Enter your 2-factor authentication code:"
+                 Foreground="{StaticResource TextSecondaryBrush}"
+                 TextWrapping="Wrap"
+                 Margin="0,0,0,12" />
+
+      <Border x:Name="ErrorBanner"
+              Visibility="Collapsed"
+              Background="#3A1D22"
+              BorderBrush="{StaticResource ErrorBrush}"
+              BorderThickness="1"
+              CornerRadius="4"
+              Padding="10,6"
+              Margin="0,0,0,12">
+        <TextBlock Text="The previous authentication code was incorrect. Please try again."
+                   Foreground="#F5A3A3"
+                   TextWrapping="Wrap" />
+      </Border>
+
+      <TextBox x:Name="CodeTextBox"
+               FontSize="16"
+               FontFamily="Consolas"
+               Margin="0,0,0,16"
+               KeyDown="CodeTextBox_KeyDown" />
+
+      <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+        <Button Content="Cancel"
+                Width="90"
+                Margin="0,0,8,0"
+                Click="CancelButton_Click" />
+        <Button Content="Submit"
+                Width="100"
+                Style="{StaticResource PrimaryButtonStyle}"
+                Click="SubmitButton_Click" />
+      </StackPanel>
+    </StackPanel>
+  </Border>
+</Window>

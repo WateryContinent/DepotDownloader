@@ -32,6 +32,9 @@ namespace DepotDownloader
         private static Steam3Session steam3;
         private static CDNClientPool cdnPool;
 
+        internal static Steam3Session Steam3 => steam3;
+        internal static bool IsSteam3Connected => steam3 != null && steam3.IsLoggedOn && !steam3.IsAborted;
+
         private const string DEFAULT_DOWNLOAD_DIR = "depots";
         private const string CONFIG_DIR = ".DepotDownloader";
         private static readonly string STAGING_DIR = Path.Combine(CONFIG_DIR, "staging");
@@ -117,7 +120,7 @@ namespace DepotDownloader
             return false;
         }
 
-        static async Task<bool> AccountHasAccess(uint appId, uint depotId)
+        internal static async Task<bool> AccountHasAccess(uint appId, uint depotId)
         {
             if (steam3 == null || steam3.steamUser.SteamID == null || (steam3.Licenses == null && steam3.steamUser.SteamID.AccountType != EAccountType.AnonUser))
                 return false;
@@ -343,7 +346,14 @@ namespace DepotDownloader
             if (steam3 == null)
                 return;
 
-            steam3.Disconnect();
+            var session = steam3;
+            steam3 = null;
+            session.Disconnect();
+        }
+
+        public static void CancelSteam3Connect()
+        {
+            steam3?.CancelAuthentication();
         }
         private static async Task ProcessPublishedFileAsync(uint appId, ulong publishedFileId, List<ValueTuple<string, string>> fileUrls, List<ulong> contentFileIds)
         {
@@ -378,7 +388,7 @@ namespace DepotDownloader
             }
         }
 
-        public static async Task DownloadPubfileAsync(uint appId, ulong publishedFileId)
+        public static async Task DownloadPubfileAsync(uint appId, ulong publishedFileId, CancellationToken cancellationToken = default)
         {
             List<ValueTuple<string, string>> fileUrls = new();
             List<ulong> contentFileIds = new();
@@ -387,17 +397,18 @@ namespace DepotDownloader
 
             foreach (var item in fileUrls)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 await DownloadWebFile(appId, item.Item1, item.Item2);
             }
 
             if (contentFileIds.Count > 0)
             {
                 var depotManifestIds = contentFileIds.Select(id => (appId, id)).ToList();
-                await DownloadAppAsync(appId, depotManifestIds, DEFAULT_BRANCH, null, null, null, false, true);
+                await DownloadAppAsync(appId, depotManifestIds, DEFAULT_BRANCH, null, null, null, false, true, cancellationToken);
             }
         }
 
-        public static async Task DownloadUGCAsync(uint appId, ulong ugcId)
+        public static async Task DownloadUGCAsync(uint appId, ulong ugcId, CancellationToken cancellationToken = default)
         {
             SteamCloud.UGCDetailsCallback details = null;
 
@@ -416,7 +427,7 @@ namespace DepotDownloader
             }
             else
             {
-                await DownloadAppAsync(appId, [(appId, ugcId)], DEFAULT_BRANCH, null, null, null, false, true);
+                await DownloadAppAsync(appId, [(appId, ugcId)], DEFAULT_BRANCH, null, null, null, false, true, cancellationToken);
             }
         }
 
@@ -451,7 +462,7 @@ namespace DepotDownloader
             File.Move(fileStagingPath, fileFinalPath);
         }
 
-        public static async Task DownloadAppAsync(uint appId, List<(uint depotId, ulong manifestId)> depotManifestIds, string branch, string os, string arch, string language, bool lv, bool isUgc)
+        public static async Task DownloadAppAsync(uint appId, List<(uint depotId, ulong manifestId)> depotManifestIds, string branch, string os, string arch, string language, bool lv, bool isUgc, CancellationToken cancellationToken = default)
         {
             cdnPool = new CDNClientPool(steam3, appId);
 
@@ -579,6 +590,7 @@ namespace DepotDownloader
 
             foreach (var (depotId, manifestId) in depotManifestIds)
             {
+                cancellationToken.ThrowIfCancellationRequested();
                 var info = await GetDepotInfo(depotId, appId, manifestId, branch);
                 if (info != null)
                 {
@@ -590,7 +602,7 @@ namespace DepotDownloader
 
             try
             {
-                await DownloadSteam3Async(infos).ConfigureAwait(false);
+                await DownloadSteam3Async(infos, cancellationToken).ConfigureAwait(false);
             }
             catch (OperationCanceledException)
             {
@@ -699,7 +711,7 @@ namespace DepotDownloader
             public ulong depotBytesUncompressed;
         }
 
-        private static async Task DownloadSteam3Async(List<DepotDownloadInfo> depots)
+        private static async Task DownloadSteam3Async(List<DepotDownloadInfo> depots, CancellationToken cancellationToken = default)
         {
             if (Config.Range != null && depots.Count != 1)
             {
@@ -707,10 +719,11 @@ namespace DepotDownloader
             }
 
             Ansi.Progress(Ansi.ProgressState.Indeterminate);
+            DownloaderEvents.ProgressChanged?.Invoke(0, 0);
 
             await cdnPool.UpdateServerList();
 
-            var cts = new CancellationTokenSource();
+            using var cts = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
             var downloadCounter = new GlobalDownloadCounter();
             var depotsToDownload = new List<DepotFilesData>(depots.Count);
             var allFileNamesAllDepots = new HashSet<string>();
@@ -744,12 +757,20 @@ namespace DepotDownloader
                 }
             }
 
-            foreach (var depotFileData in depotsToDownload)
-            {
-                await DownloadSteam3AsyncDepotFiles(cts, downloadCounter, depotFileData, allFileNamesAllDepots);
-            }
+            DownloaderEvents.ProgressChanged?.Invoke(0, downloadCounter.completeDownloadSize);
 
-            Ansi.Progress(Ansi.ProgressState.Hidden);
+            try
+            {
+                foreach (var depotFileData in depotsToDownload)
+                {
+                    await DownloadSteam3AsyncDepotFiles(cts, downloadCounter, depotFileData, allFileNamesAllDepots);
+                }
+            }
+            finally
+            {
+                Ansi.Progress(Ansi.ProgressState.Hidden);
+                DownloaderEvents.ProgressChanged?.Invoke(downloadCounter.totalBytesUncompressed, downloadCounter.completeDownloadSize);
+            }
 
             Console.WriteLine("Total downloaded: {0} bytes ({1} bytes uncompressed) from {2} depots",
                 downloadCounter.totalBytesCompressed, downloadCounter.totalBytesUncompressed, depots.Count);
@@ -1379,6 +1400,7 @@ namespace DepotDownloader
                             counter.totalBytesCompressed += chunk.CompressedLength;
                             counter.totalBytesUncompressed += chunk.UncompressedLength;
                             Ansi.Progress(counter.totalBytesUncompressed, counter.completeDownloadSize);
+                            DownloaderEvents.ProgressChanged?.Invoke(counter.totalBytesUncompressed, counter.completeDownloadSize);
                         }
                         finally
                         {
@@ -1468,12 +1490,14 @@ namespace DepotDownloader
                 downloadCounter.totalBytesUncompressed += chunk.UncompressedLength;
 
                 Ansi.Progress(downloadCounter.totalBytesUncompressed, downloadCounter.completeDownloadSize);
+                DownloaderEvents.ProgressChanged?.Invoke(downloadCounter.totalBytesUncompressed, downloadCounter.completeDownloadSize);
             }
 
             if (remainingChunks == 0)
             {
                 var fileFinalPath = Path.Combine(depot.InstallDir, file.FileName);
                 Console.WriteLine("{0,6:#00.00}% {1}", (sizeDownloaded / (float)depotDownloadCounter.completeDownloadSize) * 100.0f, fileFinalPath);
+                DownloaderEvents.CurrentFileChanged?.Invoke(file.FileName);
             }
         }
 
@@ -1498,11 +1522,16 @@ namespace DepotDownloader
         static void DumpManifestToTextFile(DepotDownloadInfo depot, DepotManifest manifest)
         {
             var txtManifest = Path.Combine(depot.InstallDir, $"manifest_{depot.DepotId}_{depot.ManifestId}.txt");
-            using var sw = new StreamWriter(txtManifest);
+            DumpManifestToTextFile(depot.DepotId, depot.ManifestId, manifest, txtManifest);
+        }
 
-            sw.WriteLine($"Content Manifest for Depot {depot.DepotId} ");
+        internal static void DumpManifestToTextFile(uint depotId, ulong manifestId, DepotManifest manifest, string outputPath)
+        {
+            using var sw = new StreamWriter(outputPath);
+
+            sw.WriteLine($"Content Manifest for Depot {depotId} ");
             sw.WriteLine();
-            sw.WriteLine($"Manifest ID / date     : {depot.ManifestId} / {manifest.CreationTime} ");
+            sw.WriteLine($"Manifest ID / date     : {manifestId} / {manifest.CreationTime} ");
 
             var uniqueChunks = new HashSet<byte[]>(new ChunkIdComparer());
 

@@ -11,8 +11,13 @@ namespace DepotDownloader
     internal class ConsoleAuthenticator : IAuthenticator
     {
         /// <inheritdoc />
-        public Task<string> GetDeviceCodeAsync(bool previousCodeWasIncorrect)
+        public async Task<string> GetDeviceCodeAsync(bool previousCodeWasIncorrect)
         {
+            if (DownloaderEvents.RequestDeviceCodeAsync != null)
+            {
+                return await DownloaderEvents.RequestDeviceCodeAsync(previousCodeWasIncorrect).ConfigureAwait(false);
+            }
+
             if (previousCodeWasIncorrect)
             {
                 Console.Error.WriteLine("The previous 2-factor auth code you have provided is incorrect.");
@@ -32,12 +37,17 @@ namespace DepotDownloader
             }
             while (string.IsNullOrEmpty(code));
 
-            return Task.FromResult(code!);
+            return code!;
         }
 
         /// <inheritdoc />
-        public Task<string> GetEmailCodeAsync(string email, bool previousCodeWasIncorrect)
+        public async Task<string> GetEmailCodeAsync(string email, bool previousCodeWasIncorrect)
         {
+            if (DownloaderEvents.RequestEmailCodeAsync != null)
+            {
+                return await DownloaderEvents.RequestEmailCodeAsync(email, previousCodeWasIncorrect).ConfigureAwait(false);
+            }
+
             if (previousCodeWasIncorrect)
             {
                 Console.Error.WriteLine("The previous 2-factor auth code you have provided is incorrect.");
@@ -57,7 +67,7 @@ namespace DepotDownloader
             }
             while (string.IsNullOrEmpty(code));
 
-            return Task.FromResult(code!);
+            return code!;
         }
 
         /// <inheritdoc />
@@ -66,6 +76,12 @@ namespace DepotDownloader
             if (ContentDownloader.Config.SkipAppConfirmation)
             {
                 return Task.FromResult(false);
+            }
+
+            if (DownloaderEvents.DeviceConfirmationPrompt != null)
+            {
+                DownloaderEvents.DeviceConfirmationPrompt("Confirm sign in on your Steam Mobile App...");
+                return Task.FromResult(true);
             }
 
             Console.Error.WriteLine("STEAM GUARD! Use the Steam Mobile App to confirm your sign in...");

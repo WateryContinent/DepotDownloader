@@ -1,6 +1,8 @@
 // This file is subject to the terms and conditions defined
 // in file 'LICENSE', which is part of this source code package.
 
+using System;
+using System.Diagnostics;
 using System.IO;
 using System.Runtime.InteropServices;
 using System.Runtime.Versioning;
@@ -37,6 +39,17 @@ namespace DepotDownloader
 
             if (processCount != 1)
             {
+                return;
+            }
+
+            var guiExe = Path.Combine(AppContext.BaseDirectory, "DepotDownloader.Gui.exe");
+            if (File.Exists(guiExe))
+            {
+                Process.Start(new ProcessStartInfo
+                {
+                    FileName = guiExe,
+                    UseShellExecute = true,
+                });
                 return;
             }
 

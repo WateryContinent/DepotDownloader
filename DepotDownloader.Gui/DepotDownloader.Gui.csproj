@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <EnforceCodeStyleInBuild>true</EnforceCodeStyleInBuild>
+    <RollForward>LatestMajor</RollForward>
+    <Version>3.4.0</Version>
+    <Description>Steam Downloading Utility GUI</Description>
+    <Authors>SteamRE Team</Authors>
+    <Copyright>Copyright © SteamRE Team 2025</Copyright>
+    <ApplicationIcon>..\Icon\DepotDownloader.ico</ApplicationIcon>
+    <Deterministic>true</Deterministic>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\DepotDownloader\DepotDownloader.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Resource Include="..\Icon\DepotDownloader.png" Link="Assets\DepotDownloader.png" />
+  </ItemGroup>
+</Project>

@@ -57,6 +57,10 @@ namespace DepotDownloader
         // input
         readonly SteamUser.LogOnDetails logonDetails;
 
+        public SteamUser.LogOnDetails LogonDetails => logonDetails;
+        public bool IsAborted => bAborted;
+        public bool IsAnonymous => !authenticatedUser;
+
         public Steam3Session(SteamUser.LogOnDetails details)
         {
             this.logonDetails = details;
@@ -179,6 +183,51 @@ namespace DepotDownloader
                 foreach (var app in appInfo.UnknownApps)
                 {
                     AppInfo[app] = null;
+                }
+            }
+        }
+
+        public async Task RequestAppInfoBatchAsync(IEnumerable<uint> appIds, CancellationToken cancellationToken = default)
+        {
+            var remaining = appIds.Where(id => id != 0 && !AppInfo.ContainsKey(id)).Distinct().ToList();
+            if (remaining.Count == 0 || bAborted)
+                return;
+
+            foreach (var chunk in remaining.Chunk(50))
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                if (bAborted)
+                    return;
+
+                var appTokens = await steamApps.PICSGetAccessTokens(chunk, []);
+                foreach (var token_dict in appTokens.AppTokens)
+                {
+                    this.AppTokens[token_dict.Key] = token_dict.Value;
+                }
+
+                var requests = new List<SteamApps.PICSRequest>(chunk.Length);
+                foreach (var appId in chunk)
+                {
+                    var req = new SteamApps.PICSRequest(appId);
+                    if (AppTokens.TryGetValue(appId, out var token))
+                    {
+                        req.AccessToken = token;
+                    }
+                    requests.Add(req);
+                }
+
+                var appInfoMultiple = await steamApps.PICSGetProductInfo(requests, []);
+                foreach (var appInfo in appInfoMultiple.Results)
+                {
+                    foreach (var app_value in appInfo.Apps)
+                    {
+                        AppInfo[app_value.Value.ID] = app_value.Value;
+                    }
+
+                    foreach (var app in appInfo.UnknownApps)
+                    {
+                        AppInfo[app] = null;
+                    }
                 }
             }
         }
@@ -388,6 +437,11 @@ namespace DepotDownloader
         private void Abort(bool sendLogOff = true)
         {
             Disconnect(sendLogOff);
+        }
+
+        public void CancelAuthentication()
+        {
+            Abort(false);
         }
 
         public void Disconnect(bool sendLogOff = true)
@@ -614,11 +668,23 @@ namespace DepotDownloader
 
                 if (is2FA)
                 {
-                    do
+                    if (DownloaderEvents.RequestDeviceCodeAsync != null)
                     {
-                        Console.Write("Please enter your 2 factor auth code from your authenticator app: ");
-                        logonDetails.TwoFactorCode = Console.ReadLine();
-                    } while (string.Empty == logonDetails.TwoFactorCode);
+                        logonDetails.TwoFactorCode = DownloaderEvents.RequestDeviceCodeAsync(false).GetAwaiter().GetResult()?.Trim();
+                        if (string.IsNullOrEmpty(logonDetails.TwoFactorCode))
+                        {
+                            Abort(false);
+                            return;
+                        }
+                    }
+                    else
+                    {
+                        do
+                        {
+                            Console.Write("Please enter your 2 factor auth code from your authenticator app: ");
+                            logonDetails.TwoFactorCode = Console.ReadLine();
+                        } while (string.Empty == logonDetails.TwoFactorCode);
+                    }
                 }
                 else if (isAccessToken)
                 {
@@ -632,11 +698,23 @@ namespace DepotDownloader
                 }
                 else
                 {
-                    do
+                    if (DownloaderEvents.RequestEmailCodeAsync != null)
                     {
-                        Console.Write("Please enter the authentication code sent to your email address: ");
-                        logonDetails.AuthCode = Console.ReadLine();
-                    } while (string.Empty == logonDetails.AuthCode);
+                        logonDetails.AuthCode = DownloaderEvents.RequestEmailCodeAsync(string.Empty, false).GetAwaiter().GetResult()?.Trim();
+                        if (string.IsNullOrEmpty(logonDetails.AuthCode))
+                        {
+                            Abort(false);
+                            return;
+                        }
+                    }
+                    else
+                    {
+                        do
+                        {
+                            Console.Write("Please enter the authentication code sent to your email address: ");
+                            logonDetails.AuthCode = Console.ReadLine();
+                        } while (string.Empty == logonDetails.AuthCode);
+                    }
                 }
 
                 Console.Write("Retrying Steam3 connection...");
@@ -706,6 +784,12 @@ namespace DepotDownloader
 
         private static void DisplayQrCode(string challengeUrl)
         {
+            if (DownloaderEvents.QrCodeChallenge != null)
+            {
+                DownloaderEvents.QrCodeChallenge(challengeUrl);
+                return;
+            }
+
             // Encode the link as a QR code
             using var qrGenerator = new QRCodeGenerator();
             var qrCodeData = qrGenerator.CreateQrCode(challengeUrl, QRCodeGenerator.ECCLevel.L);

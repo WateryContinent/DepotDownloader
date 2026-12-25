@@ -49,6 +49,19 @@ namespace DepotDownloader
             if (Loaded)
                 throw new Exception("Config already loaded");
 
+            LoadInternal(filename);
+        }
+
+        public static void EnsureLoaded(string filename)
+        {
+            if (Loaded)
+                return;
+
+            LoadInternal(filename);
+        }
+
+        private static void LoadInternal(string filename)
+        {
             if (IsolatedStorage.FileExists(filename))
             {
                 try

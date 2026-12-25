@@ -1,0 +1,862 @@
+<Window x:Class="DepotDownloader.Gui.Views.MainWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="DepotDownloader"
+        Width="1280"
+        Height="840"
+        MinWidth="980"
+        MinHeight="660"
+        WindowStartupLocation="CenterScreen">
+  <Grid>
+    <Grid.RowDefinitions>
+      <RowDefinition Height="56" />
+      <RowDefinition Height="*" />
+      <RowDefinition Height="5" />
+      <RowDefinition Height="185" MinHeight="110" />
+    </Grid.RowDefinitions>
+
+    <!-- Top Header Bar -->
+    <Border Grid.Row="0"
+            Background="{StaticResource BgPanelBrush}"
+            BorderBrush="{StaticResource BorderBrush}"
+            BorderThickness="0,0,0,1"
+            Padding="16,0">
+      <Grid>
+        <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+          <Image Source="/Assets/DepotDownloader.png" Width="28" Height="28" Margin="0,0,10,0" />
+          <TextBlock Text="DepotDownloader" FontSize="17" FontWeight="Bold" VerticalAlignment="Center" />
+          <Border Background="{StaticResource BgCardBrush}"
+                  BorderBrush="{StaticResource BorderBrush}"
+                  BorderThickness="1"
+                  CornerRadius="4"
+                  Padding="6,2"
+                  Margin="10,0,0,0"
+                  VerticalAlignment="Center">
+            <TextBlock x:Name="VersionText" Text="GUI" FontSize="11" Foreground="{StaticResource TextSecondaryBrush}" />
+          </Border>
+        </StackPanel>
+
+        <!-- Steam Session Controls -->
+        <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+          <Border Background="{StaticResource BgCardBrush}"
+                  BorderBrush="{StaticResource BorderBrush}"
+                  BorderThickness="1"
+                  CornerRadius="14"
+                  Padding="12,5"
+                  Margin="0,0,10,0">
+            <StackPanel Orientation="Horizontal">
+              <Ellipse x:Name="SessionStatusDot"
+                       Width="9"
+                       Height="9"
+                       Fill="{StaticResource TextMutedBrush}"
+                       Margin="0,0,8,0"
+                       VerticalAlignment="Center" />
+              <TextBlock x:Name="SessionStatusText"
+                         Text="Not Connected"
+                         Foreground="{StaticResource TextPrimaryBrush}"
+                         VerticalAlignment="Center" />
+            </StackPanel>
+          </Border>
+
+          <Button x:Name="ConnectAnonymousButton"
+                  Content="Anonymous"
+                  Margin="0,0,8,0"
+                  Click="ConnectAnonymousButton_Click" />
+          <Button x:Name="SignInButton"
+                  Content="Sign In..."
+                  Style="{StaticResource PrimaryButtonStyle}"
+                  Margin="0,0,8,0"
+                  Click="SignInButton_Click" />
+          <Button x:Name="DisconnectButton"
+                  Content="Disconnect"
+                  Visibility="Collapsed"
+                  Click="DisconnectButton_Click" />
+        </StackPanel>
+      </Grid>
+    </Border>
+
+    <!-- Main Body: Left Search Sidebar + Right Workspace -->
+    <Grid Grid.Row="1">
+      <Grid.ColumnDefinitions>
+        <ColumnDefinition Width="320" MinWidth="250" MaxWidth="480" />
+        <ColumnDefinition Width="5" />
+        <ColumnDefinition Width="*" />
+      </Grid.ColumnDefinitions>
+
+      <!-- Left Sidebar: Search Games / Owned Library -->
+      <Border Grid.Column="0"
+              Background="{StaticResource BgPanelBrush}"
+              BorderBrush="{StaticResource BorderBrush}"
+              BorderThickness="0,0,1,0">
+        <Grid Margin="12">
+          <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+          </Grid.RowDefinitions>
+
+          <!-- Search Source Toggle -->
+          <Grid Grid.Row="0" Margin="0,0,0,10">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="*" />
+              <ColumnDefinition Width="6" />
+              <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <Button x:Name="StoreModeButton"
+                    Grid.Column="0"
+                    Content="Steam Store Search"
+                    Style="{StaticResource PrimaryButtonStyle}"
+                    Click="StoreModeButton_Click" />
+            <Button x:Name="LibraryModeButton"
+                    Grid.Column="2"
+                    Content="My Library"
+                    Click="LibraryModeButton_Click" />
+          </Grid>
+
+          <!-- Search Input -->
+          <Grid Grid.Row="1" Margin="0,0,0,8">
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="*" />
+              <ColumnDefinition Width="6" />
+              <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <TextBox x:Name="SearchTextBox"
+                     Grid.Column="0"
+                     Tag="Search game or AppID..."
+                     ToolTip="Enter a game name or numeric AppID (e.g. 730)"
+                     KeyDown="SearchTextBox_KeyDown"
+                     TextChanged="SearchTextBox_TextChanged" />
+            <Button x:Name="SearchButton"
+                    Grid.Column="2"
+                    Content="Search"
+                    Style="{StaticResource PrimaryButtonStyle}"
+                    Padding="14,6"
+                    Click="SearchButton_Click" />
+          </Grid>
+
+          <TextBlock x:Name="SearchHintText"
+                     Grid.Row="2"
+                     Text="Search Steam games by name or jump directly to an AppID."
+                     Foreground="{StaticResource TextMutedBrush}"
+                     FontSize="11.5"
+                     TextWrapping="Wrap"
+                     Margin="0,0,0,8" />
+
+          <!-- Search Results List -->
+          <ListBox x:Name="SearchResultsList"
+                   Grid.Row="3"
+                   Background="Transparent"
+                   BorderThickness="0"
+                   ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                   SelectionChanged="SearchResultsList_SelectionChanged">
+            <ListBox.ItemContainerStyle>
+              <Style TargetType="{x:Type ListBoxItem}">
+                <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                <Setter Property="Padding" Value="0" />
+                <Setter Property="Margin" Value="0,0,0,6" />
+                <Setter Property="Cursor" Value="Hand" />
+                <Setter Property="Template">
+                  <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type ListBoxItem}">
+                      <Border x:Name="card"
+                              Background="{StaticResource BgCardBrush}"
+                              BorderBrush="{StaticResource BorderBrush}"
+                              BorderThickness="1"
+                              CornerRadius="5"
+                              Padding="8">
+                        <ContentPresenter />
+                      </Border>
+                      <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                          <Setter TargetName="card" Property="Background" Value="{StaticResource BgHoverBrush}" />
+                        </Trigger>
+                        <Trigger Property="IsSelected" Value="True">
+                          <Setter TargetName="card" Property="BorderBrush" Value="{StaticResource AccentBlueBrush}" />
+                          <Setter TargetName="card" Property="Background" Value="#21354D" />
+                        </Trigger>
+                      </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                  </Setter.Value>
+                </Setter>
+              </Style>
+            </ListBox.ItemContainerStyle>
+            <ListBox.ItemTemplate>
+              <DataTemplate>
+                <Grid>
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="92" />
+                    <ColumnDefinition Width="10" />
+                    <ColumnDefinition Width="*" />
+                  </Grid.ColumnDefinitions>
+                  <Border Grid.Column="0"
+                          Background="#111722"
+                          CornerRadius="3"
+                          Height="36"
+                          ClipToBounds="True">
+                    <Image Source="{Binding Thumbnail}" Stretch="UniformToFill" />
+                  </Border>
+                  <StackPanel Grid.Column="2" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding Name}"
+                               FontWeight="SemiBold"
+                               TextTrimming="CharacterEllipsis" />
+                    <TextBlock Text="{Binding Subtitle}"
+                               Foreground="{StaticResource TextSecondaryBrush}"
+                               FontSize="11.5"
+                               TextTrimming="CharacterEllipsis" />
+                    <TextBlock Text="{Binding PriceText}"
+                               Foreground="{StaticResource AccentBlueBrush}"
+                               FontSize="11" />
+                  </StackPanel>
+                </Grid>
+              </DataTemplate>
+            </ListBox.ItemTemplate>
+          </ListBox>
+
+          <!-- Quick AppID Jump Bar -->
+          <Border Grid.Row="4"
+                  Background="{StaticResource BgCardBrush}"
+                  BorderBrush="{StaticResource BorderBrush}"
+                  BorderThickness="1"
+                  CornerRadius="5"
+                  Padding="10"
+                  Margin="0,8,0,0">
+            <StackPanel>
+              <TextBlock Text="Direct AppID Lookup"
+                         FontSize="12"
+                         FontWeight="SemiBold"
+                         Foreground="{StaticResource TextSecondaryBrush}"
+                         Margin="0,0,0,6" />
+              <Grid>
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="*" />
+                  <ColumnDefinition Width="6" />
+                  <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <TextBox x:Name="DirectAppIdTextBox"
+                         Grid.Column="0"
+                         Tag="e.g. 730"
+                         ToolTip="Enter any Steam AppID (including dedicated servers, tools, DLC)"
+                         KeyDown="DirectAppIdTextBox_KeyDown" />
+                <Button Grid.Column="2"
+                        Content="Load App"
+                        Click="LoadDirectAppButton_Click" />
+              </Grid>
+            </StackPanel>
+          </Border>
+        </Grid>
+      </Border>
+
+      <GridSplitter Grid.Column="1" Width="5" HorizontalAlignment="Stretch" Background="{StaticResource BgRootBrush}" />
+
+      <!-- Right Workspace -->
+      <Grid Grid.Column="2" Margin="14,12,14,10">
+        <Grid.RowDefinitions>
+          <RowDefinition Height="Auto" />
+          <RowDefinition Height="*" />
+          <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+
+        <!-- Welcome / Empty State Overlay -->
+        <Border x:Name="EmptyStatePanel"
+                Grid.Row="0"
+                Grid.RowSpan="2"
+                Background="{StaticResource BgPanelBrush}"
+                BorderBrush="{StaticResource BorderBrush}"
+                BorderThickness="1"
+                CornerRadius="6"
+                Padding="32"
+                VerticalAlignment="Center"
+                HorizontalAlignment="Center"
+                MaxWidth="580">
+          <StackPanel>
+            <TextBlock Text="Search a Steam game to get started"
+                       FontSize="20"
+                       FontWeight="SemiBold"
+                       Margin="0,0,0,8" />
+            <TextBlock Text="Search for any game on the left (or enter an AppID directly) to inspect its branches, depots, and manifests, browse individual files inside a manifest, and download everything right from this window."
+                       Foreground="{StaticResource TextSecondaryBrush}"
+                       TextWrapping="Wrap"
+                       Margin="0,0,0,18" />
+            <TextBlock Text="Quick Examples:"
+                       FontWeight="SemiBold"
+                       Foreground="{StaticResource TextSecondaryBrush}"
+                       Margin="0,0,0,8" />
+            <WrapPanel>
+              <Button Content="Counter-Strike 2 (730)" Margin="0,0,8,8" Tag="730" Click="QuickExampleButton_Click" />
+              <Button Content="Team Fortress 2 (440)" Margin="0,0,8,8" Tag="440" Click="QuickExampleButton_Click" />
+              <Button Content="Garry's Mod (4000)" Margin="0,0,8,8" Tag="4000" Click="QuickExampleButton_Click" />
+              <Button Content="CS2 Dedicated Server (730)" Margin="0,0,8,8" Tag="730" Click="QuickExampleButton_Click" />
+              <Button Content="Steamworks Redist (228980)" Margin="0,0,8,8" Tag="228980" Click="QuickExampleButton_Click" />
+            </WrapPanel>
+          </StackPanel>
+        </Border>
+
+        <!-- Selected App Header Card -->
+        <Border x:Name="AppHeaderPanel"
+                Grid.Row="0"
+                Visibility="Collapsed"
+                Background="{StaticResource BgPanelBrush}"
+                BorderBrush="{StaticResource BorderBrush}"
+                BorderThickness="1"
+                CornerRadius="6"
+                Padding="14"
+                Margin="0,0,0,10">
+          <Grid>
+            <Grid.RowDefinitions>
+              <RowDefinition Height="Auto" />
+              <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+
+            <Grid Grid.Row="0">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="184" />
+                <ColumnDefinition Width="14" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+              </Grid.ColumnDefinitions>
+
+              <Border Grid.Column="0"
+                      Background="#111722"
+                      CornerRadius="4"
+                      Height="86"
+                      ClipToBounds="True">
+                <Image x:Name="AppHeaderImage" Stretch="UniformToFill" />
+              </Border>
+
+              <StackPanel Grid.Column="2" VerticalAlignment="Center">
+                <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
+                  <TextBlock x:Name="AppTitleText" Text="App Name" FontSize="20" FontWeight="Bold" />
+                  <Border Background="{StaticResource BgCardBrush}"
+                          BorderBrush="{StaticResource BorderBrush}"
+                          BorderThickness="1"
+                          CornerRadius="4"
+                          Padding="7,2"
+                          Margin="10,0,0,0"
+                          VerticalAlignment="Center">
+                    <TextBlock x:Name="AppIdBadgeText" Text="AppID 0" FontSize="12" Foreground="{StaticResource AccentBlueBrush}" />
+                  </Border>
+                  <Border x:Name="AccessBadge"
+                          Background="#1B3A26"
+                          BorderBrush="#366E47"
+                          BorderThickness="1"
+                          CornerRadius="4"
+                          Padding="7,2"
+                          Margin="8,0,0,0"
+                          VerticalAlignment="Center">
+                    <TextBlock x:Name="AccessBadgeText" Text="Accessible" FontSize="12" Foreground="#88DF9B" />
+                  </Border>
+                </StackPanel>
+                <TextBlock x:Name="AppMetaText"
+                           Text="Type • Developer • Publisher"
+                           Foreground="{StaticResource TextSecondaryBrush}"
+                           Margin="0,0,0,4" />
+                <TextBlock x:Name="AppBranchStatsText"
+                           Text=""
+                           Foreground="{StaticResource TextMutedBrush}"
+                           FontSize="12" />
+              </StackPanel>
+
+              <StackPanel Grid.Column="3" VerticalAlignment="Top" Orientation="Horizontal">
+                <Button x:Name="ClaimFreeLicenseButton"
+                        Content="Claim Free License"
+                        Visibility="Collapsed"
+                        Margin="0,0,8,0"
+                        Click="ClaimFreeLicenseButton_Click" />
+                <Button x:Name="RefreshAppButton"
+                        Content="Refresh AppInfo"
+                        Click="RefreshAppButton_Click" />
+              </StackPanel>
+            </Grid>
+
+            <!-- Branch Selector & Private Branch Unlock -->
+            <Grid Grid.Row="1" Margin="0,12,0,0">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="Auto" />
+                <ColumnDefinition Width="280" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+              </Grid.ColumnDefinitions>
+
+              <TextBlock Grid.Column="0"
+                         Text="Branch:"
+                         Foreground="{StaticResource TextSecondaryBrush}"
+                         FontWeight="SemiBold"
+                         VerticalAlignment="Center"
+                         Margin="0,0,10,0" />
+              <ComboBox x:Name="BranchComboBox"
+                        Grid.Column="1"
+                        DisplayMemberPath="DisplayLabel"
+                        SelectionChanged="BranchComboBox_SelectionChanged" />
+              <TextBlock x:Name="BranchInfoText"
+                         Grid.Column="2"
+                         Foreground="{StaticResource TextSecondaryBrush}"
+                         VerticalAlignment="Center"
+                         Margin="12,0,12,0"
+                         TextTrimming="CharacterEllipsis" />
+
+              <StackPanel x:Name="BranchPasswordPanel"
+                          Grid.Column="3"
+                          Orientation="Horizontal"
+                          Visibility="Collapsed">
+                <PasswordBox x:Name="BranchPasswordBox"
+                             Width="160"
+                             ToolTip="Enter branch beta password"
+                             Margin="0,0,6,0" />
+                <Button Content="Unlock Branch"
+                        Style="{StaticResource PrimaryButtonStyle}"
+                        Click="UnlockBranchButton_Click" />
+              </StackPanel>
+            </Grid>
+          </Grid>
+        </Border>
+
+        <!-- Main Workspace Tabs -->
+        <TabControl x:Name="WorkspaceTabs" Grid.Row="1" Visibility="Collapsed">
+          <!-- Tab 1: Depots & Manifests -->
+          <TabItem Header="Depots &amp; Manifests">
+            <Grid Margin="10">
+              <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+              </Grid.RowDefinitions>
+
+              <!-- Depot Filter & Quick Selection -->
+              <Grid Grid.Row="0" Margin="0,0,0,8">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="*" />
+                  <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <TextBox x:Name="DepotFilterTextBox"
+                         Grid.Column="0"
+                         MaxWidth="360"
+                         HorizontalAlignment="Left"
+                         Width="320"
+                         Tag="Filter depots by ID, name, OS, language..."
+                         ToolTip="Filter depots by Depot ID, Name, OS, Architecture, or Language"
+                         TextChanged="DepotFilterTextBox_TextChanged" />
+
+                <StackPanel Grid.Column="1" Orientation="Horizontal">
+                  <Button Content="Match My OS" Margin="0,0,6,0" Click="SelectMatchingOsDepots_Click" />
+                  <Button Content="Select Accessible" Margin="0,0,6,0" Click="SelectAccessibleDepots_Click" />
+                  <Button Content="Select All" Margin="0,0,6,0" Click="SelectAllDepots_Click" />
+                  <Button Content="Clear" Click="ClearDepotSelection_Click" />
+                </StackPanel>
+              </Grid>
+
+              <!-- Depots DataGrid -->
+              <DataGrid x:Name="DepotsGrid"
+                        Grid.Row="1"
+                        ItemsSource="{Binding}">
+                <DataGrid.Columns>
+                  <DataGridTemplateColumn Header="" Width="38">
+                    <DataGridTemplateColumn.CellTemplate>
+                      <DataTemplate>
+                        <CheckBox IsChecked="{Binding IsSelected, UpdateSourceTrigger=PropertyChanged}"
+                                  HorizontalAlignment="Center" />
+                      </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                  </DataGridTemplateColumn>
+                  <DataGridTextColumn Header="Depot ID" Binding="{Binding DepotId}" Width="88" IsReadOnly="True" />
+                  <DataGridTextColumn Header="Name" Binding="{Binding Name}" Width="1.4*" IsReadOnly="True" />
+                  <DataGridTextColumn Header="Platform / Tags" Binding="{Binding TagsText}" Width="1.2*" IsReadOnly="True" />
+                  <DataGridTextColumn Header="Size" Binding="{Binding ActiveBranchSizeText}" Width="92" IsReadOnly="True" />
+                  <DataGridTemplateColumn Header="Manifest ID (Editable or Pick Branch)" Width="240">
+                    <DataGridTemplateColumn.CellTemplate>
+                      <DataTemplate>
+                        <Grid>
+                          <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="4" />
+                            <ColumnDefinition Width="26" />
+                          </Grid.ColumnDefinitions>
+                          <TextBox Grid.Column="0"
+                                   Text="{Binding ManifestIdText, UpdateSourceTrigger=PropertyChanged}"
+                                   FontFamily="Consolas"
+                                   FontSize="12"
+                                   Padding="4,2"
+                                   ToolTip="Active branch Manifest ID (or paste any custom/older Manifest ID)" />
+                          <ComboBox Grid.Column="2"
+                                    ItemsSource="{Binding AvailableBranchManifests}"
+                                    DisplayMemberPath="Label"
+                                    ToolTip="Pick Manifest ID from another branch"
+                                    SelectionChanged="DepotBranchManifestCombo_SelectionChanged" />
+                        </Grid>
+                      </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                  </DataGridTemplateColumn>
+                  <DataGridTextColumn Header="Access" Binding="{Binding AccessText}" Width="95" IsReadOnly="True" />
+                  <DataGridTemplateColumn Header="Manifest" Width="112">
+                    <DataGridTemplateColumn.CellTemplate>
+                      <DataTemplate>
+                        <Button Content="Browse Files"
+                                Padding="8,4"
+                                FontSize="12"
+                                Click="BrowseDepotManifestButton_Click" />
+                      </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                  </DataGridTemplateColumn>
+                </DataGrid.Columns>
+              </DataGrid>
+            </Grid>
+          </TabItem>
+
+          <!-- Tab 2: Manifest Browser -->
+          <TabItem x:Name="ManifestBrowserTab" Header="Manifest Browser">
+            <Grid Margin="10">
+              <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+              </Grid.RowDefinitions>
+
+              <!-- Direct Manifest Loader Bar -->
+              <Border Grid.Row="0"
+                      Background="{StaticResource BgCardBrush}"
+                      BorderBrush="{StaticResource BorderBrush}"
+                      BorderThickness="1"
+                      CornerRadius="5"
+                      Padding="10"
+                      Margin="0,0,0,8">
+                <Grid>
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="110" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="190" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                  </Grid.ColumnDefinitions>
+
+                  <TextBlock Grid.Column="0" Text="Depot ID:" VerticalAlignment="Center" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,6,0" />
+                  <TextBox x:Name="ManifestDepotIdTextBox" Grid.Column="1" FontFamily="Consolas" Margin="0,0,12,0" />
+
+                  <TextBlock Grid.Column="2" Text="Manifest ID:" VerticalAlignment="Center" Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,6,0" />
+                  <TextBox x:Name="ManifestIdInputTextBox" Grid.Column="3" FontFamily="Consolas" Margin="0,0,10,0" />
+
+                  <Button x:Name="LoadManifestButton"
+                          Grid.Column="4"
+                          Content="Load Manifest"
+                          Style="{StaticResource PrimaryButtonStyle}"
+                          Margin="0,0,14,0"
+                          Click="LoadManifestButton_Click" />
+
+                  <TextBlock x:Name="ManifestSummaryText"
+                             Grid.Column="5"
+                             Text="Select 'Browse Files' on any depot, or enter a Depot ID &amp; Manifest ID above."
+                             Foreground="{StaticResource TextSecondaryBrush}"
+                             VerticalAlignment="Center"
+                             TextTrimming="CharacterEllipsis" />
+                </Grid>
+              </Border>
+
+              <!-- File Filter & Actions -->
+              <Grid Grid.Row="1" Margin="0,0,0,8">
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition Width="*" />
+                  <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+
+                <StackPanel Grid.Column="0" Orientation="Horizontal">
+                  <TextBox x:Name="ManifestFileFilterTextBox"
+                           Width="280"
+                           Tag="Filter files by path..."
+                           ToolTip="Filter files by path or regex"
+                           Margin="0,0,10,0"
+                           TextChanged="ManifestFileFilterTextBox_TextChanged" />
+                  <CheckBox x:Name="ManifestRegexCheckBox"
+                            Content="Regex"
+                            Margin="0,0,12,0"
+                            Checked="ManifestRegexCheckBox_Changed"
+                            Unchecked="ManifestRegexCheckBox_Changed" />
+                </StackPanel>
+
+                <StackPanel Grid.Column="1" Orientation="Horizontal">
+                  <Button Content="Select Filtered" Margin="0,0,6,0" Click="SelectFilteredManifestFiles_Click" />
+                  <Button Content="Clear" Margin="0,0,6,0" Click="ClearManifestFiles_Click" />
+                  <Button Content="Export Summary (.txt)" Margin="0,0,6,0" Click="ExportManifestTxtButton_Click" />
+                  <Button Content="Save Filelist (.txt)" Click="SaveFilelistTxtButton_Click" />
+                </StackPanel>
+              </Grid>
+
+              <!-- Virtualized Manifest Files DataGrid -->
+              <DataGrid x:Name="ManifestFilesGrid"
+                        Grid.Row="2"
+                        EnableRowVirtualization="True"
+                        EnableColumnVirtualization="True"
+                        VirtualizingPanel.IsVirtualizing="True"
+                        VirtualizingPanel.VirtualizationMode="Recycling">
+                <DataGrid.Columns>
+                  <DataGridTemplateColumn Header="" Width="38">
+                    <DataGridTemplateColumn.CellTemplate>
+                      <DataTemplate>
+                        <CheckBox IsChecked="{Binding IsSelected, UpdateSourceTrigger=PropertyChanged}"
+                                  HorizontalAlignment="Center" />
+                      </DataTemplate>
+                    </DataGridTemplateColumn.CellTemplate>
+                  </DataGridTemplateColumn>
+                  <DataGridTextColumn Header="File Path" Binding="{Binding FileName}" Width="2.5*" IsReadOnly="True" />
+                  <DataGridTextColumn Header="Size" Binding="{Binding SizeText}" Width="95" IsReadOnly="True" />
+                  <DataGridTextColumn Header="Chunks" Binding="{Binding ChunkCount}" Width="70" IsReadOnly="True" />
+                  <DataGridTextColumn Header="Flags" Binding="{Binding FlagsText}" Width="110" IsReadOnly="True" />
+                  <DataGridTextColumn Header="SHA-1" Binding="{Binding Sha1Hex}" Width="220" IsReadOnly="True" />
+                </DataGrid.Columns>
+              </DataGrid>
+
+              <!-- Bottom Manifest Action Bar -->
+              <Grid Grid.Row="3" Margin="0,8,0,0">
+                <TextBlock x:Name="ManifestSelectionSummaryText"
+                           Text="No manifest loaded."
+                           Foreground="{StaticResource TextSecondaryBrush}"
+                           VerticalAlignment="Center" />
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+                  <Button x:Name="DownloadRangeButton"
+                          Content="Download Byte Range..."
+                          Margin="0,0,8,0"
+                          Click="DownloadRangeButton_Click" />
+                  <Button x:Name="DownloadSelectedFilesButton"
+                          Content="Download Selected Files"
+                          Style="{StaticResource DownloadButtonStyle}"
+                          Click="DownloadSelectedFilesButton_Click" />
+                </StackPanel>
+              </Grid>
+            </Grid>
+          </TabItem>
+
+          <!-- Tab 3: Download Settings -->
+          <TabItem Header="Download Settings">
+            <ScrollViewer VerticalScrollBarVisibility="Auto" Padding="14">
+              <StackPanel MaxWidth="680" HorizontalAlignment="Left">
+                <TextBlock Text="Destination Directory (-dir)" Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" Margin="0,0,0,4" />
+                <Grid Margin="0,0,0,14">
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="420" />
+                    <ColumnDefinition Width="8" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="8" />
+                    <ColumnDefinition Width="Auto" />
+                  </Grid.ColumnDefinitions>
+                  <TextBox x:Name="InstallDirTextBox"
+                           Grid.Column="0"
+                           ToolTip="Leave blank to use default 'depots/&lt;depotId&gt;/&lt;buildId&gt;' folder"
+                           TextChanged="InstallDirTextBox_TextChanged" />
+                  <Button Grid.Column="2" Content="Browse..." Click="BrowseInstallDirButton_Click" />
+                  <Button Grid.Column="4" Content="Open Folder" Click="OpenInstallDirButton_Click" />
+                </Grid>
+
+                <Grid Margin="0,0,0,14">
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="190" />
+                    <ColumnDefinition Width="16" />
+                    <ColumnDefinition Width="160" />
+                    <ColumnDefinition Width="16" />
+                    <ColumnDefinition Width="200" />
+                  </Grid.ColumnDefinitions>
+
+                  <StackPanel Grid.Column="0">
+                    <TextBlock Text="Target OS" Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" Margin="0,0,0,4" />
+                    <ComboBox x:Name="TargetOsComboBox">
+                      <ComboBoxItem Content="Auto (Current OS)" Tag="auto" IsSelected="True" />
+                      <ComboBoxItem Content="Windows" Tag="windows" />
+                      <ComboBoxItem Content="macOS" Tag="macos" />
+                      <ComboBoxItem Content="Linux" Tag="linux" />
+                      <ComboBoxItem Content="All Platforms" Tag="all" />
+                    </ComboBox>
+                  </StackPanel>
+
+                  <StackPanel Grid.Column="2">
+                    <TextBlock Text="Architecture" Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" Margin="0,0,0,4" />
+                    <ComboBox x:Name="TargetArchComboBox">
+                      <ComboBoxItem Content="Auto (Current)" Tag="auto" IsSelected="True" />
+                      <ComboBoxItem Content="64-bit" Tag="64" />
+                      <ComboBoxItem Content="32-bit" Tag="32" />
+                      <ComboBoxItem Content="All Architectures" Tag="all" />
+                    </ComboBox>
+                  </StackPanel>
+
+                  <StackPanel Grid.Column="4">
+                    <TextBlock Text="Language" Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" Margin="0,0,0,4" />
+                    <ComboBox x:Name="TargetLanguageComboBox" IsEditable="False">
+                      <ComboBoxItem Content="english" Tag="english" IsSelected="True" />
+                      <ComboBoxItem Content="All Languages" Tag="all" />
+                      <ComboBoxItem Content="german" Tag="german" />
+                      <ComboBoxItem Content="french" Tag="french" />
+                      <ComboBoxItem Content="spanish" Tag="spanish" />
+                      <ComboBoxItem Content="italian" Tag="italian" />
+                      <ComboBoxItem Content="japanese" Tag="japanese" />
+                      <ComboBoxItem Content="koreana" Tag="koreana" />
+                      <ComboBoxItem Content="portuguese" Tag="portuguese" />
+                      <ComboBoxItem Content="russian" Tag="russian" />
+                      <ComboBoxItem Content="schinese" Tag="schinese" />
+                      <ComboBoxItem Content="tchinese" Tag="tchinese" />
+                    </ComboBox>
+                  </StackPanel>
+                </Grid>
+
+                <TextBlock Text="Options" Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" Margin="0,0,0,6" />
+                <WrapPanel Margin="0,0,0,14">
+                  <CheckBox x:Name="VerifyAllCheckBox" Content="Verify / Validate existing files (-validate)" Margin="0,0,20,8" />
+                  <CheckBox x:Name="LowViolenceCheckBox" Content="Include Low Violence depots (-lowviolence)" Margin="0,0,20,8" />
+                  <CheckBox x:Name="ManifestOnlyCheckBox" Content="Manifest Only - export .txt without downloading files" Margin="0,0,20,8" />
+                  <CheckBox x:Name="UseLancacheCheckBox" Content="Use Lancache (-use-lancache)" Margin="0,0,20,8" />
+                </WrapPanel>
+
+                <Grid>
+                  <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="170" />
+                    <ColumnDefinition Width="16" />
+                    <ColumnDefinition Width="140" />
+                    <ColumnDefinition Width="16" />
+                    <ColumnDefinition Width="140" />
+                  </Grid.ColumnDefinitions>
+
+                  <StackPanel Grid.Column="0">
+                    <TextBlock Text="Max Concurrent Downloads" Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" Margin="0,0,0,4" />
+                    <TextBox x:Name="MaxDownloadsTextBox" Text="8" />
+                  </StackPanel>
+                  <StackPanel Grid.Column="2">
+                    <TextBlock Text="CellID Override (0=auto)" Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" Margin="0,0,0,4" />
+                    <TextBox x:Name="CellIdTextBox" Text="0" />
+                  </StackPanel>
+                  <StackPanel Grid.Column="4">
+                    <TextBlock Text="LoginID (optional)" Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" Margin="0,0,0,4" />
+                    <TextBox x:Name="LoginIdTextBox" Text="" />
+                  </StackPanel>
+                </Grid>
+              </StackPanel>
+            </ScrollViewer>
+          </TabItem>
+
+          <!-- Tab 4: Workshop / UGC -->
+          <TabItem Header="Workshop / UGC">
+            <StackPanel Margin="14" MaxWidth="460" HorizontalAlignment="Left">
+              <TextBlock Text="Download Steam Workshop / UGC Item"
+                         FontSize="16"
+                         FontWeight="SemiBold"
+                         Margin="0,0,0,6" />
+              <TextBlock Text="Download Workshop items using a PublishedFile ID (-pubfile) or a UGC Handle ID (-ugc) for the selected or specified AppID."
+                         Foreground="{StaticResource TextSecondaryBrush}"
+                         TextWrapping="Wrap"
+                         Margin="0,0,0,14" />
+
+              <TextBlock Text="AppID" Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" Margin="0,0,0,4" />
+              <TextBox x:Name="WorkshopAppIdTextBox" Margin="0,0,0,12" />
+
+              <StackPanel Orientation="Horizontal" Margin="0,0,0,10">
+                <RadioButton x:Name="PubfileRadio" Content="PublishedFile ID (-pubfile)" Foreground="{StaticResource TextPrimaryBrush}" IsChecked="True" Margin="0,0,18,0" />
+                <RadioButton x:Name="UgcRadio" Content="UGC ID (-ugc)" Foreground="{StaticResource TextPrimaryBrush}" />
+              </StackPanel>
+
+              <TextBlock Text="Workshop / UGC ID" Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" Margin="0,0,0,4" />
+              <TextBox x:Name="WorkshopIdTextBox" Margin="0,0,0,16" />
+
+              <Button x:Name="DownloadWorkshopButton"
+                      Content="Download Workshop Item"
+                      Style="{StaticResource DownloadButtonStyle}"
+                      Height="36"
+                      HorizontalAlignment="Left"
+                      Padding="18,6"
+                      Click="DownloadWorkshopButton_Click" />
+            </StackPanel>
+          </TabItem>
+        </TabControl>
+
+        <!-- Primary Download Action Bar -->
+        <Border x:Name="DownloadBarPanel"
+                Grid.Row="2"
+                Visibility="Collapsed"
+                Background="{StaticResource BgPanelBrush}"
+                BorderBrush="{StaticResource BorderBrush}"
+                BorderThickness="1"
+                CornerRadius="6"
+                Padding="14,10"
+                Margin="0,10,0,0">
+          <Grid>
+            <Grid.ColumnDefinitions>
+              <ColumnDefinition Width="*" />
+              <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+
+            <StackPanel Grid.Column="0" VerticalAlignment="Center">
+              <TextBlock x:Name="DownloadSummaryText"
+                         Text="Ready to download."
+                         FontWeight="SemiBold" />
+              <TextBlock x:Name="DownloadDestinationSummaryText"
+                         Text="Destination: default (depots folder)"
+                         Foreground="{StaticResource TextSecondaryBrush}"
+                         FontSize="12" />
+            </StackPanel>
+
+            <StackPanel Grid.Column="1" Orientation="Horizontal">
+              <Button x:Name="CancelDownloadButton"
+                      Content="Cancel Download"
+                      Style="{StaticResource DangerButtonStyle}"
+                      Height="36"
+                      Padding="16,6"
+                      Margin="0,0,10,0"
+                      Visibility="Collapsed"
+                      Click="CancelDownloadButton_Click" />
+              <Button x:Name="StartDownloadButton"
+                      Content="Download"
+                      Style="{StaticResource DownloadButtonStyle}"
+                      Height="36"
+                      Padding="22,6"
+                      Click="StartDownloadButton_Click" />
+            </StackPanel>
+          </Grid>
+        </Border>
+      </Grid>
+    </Grid>
+
+    <GridSplitter Grid.Row="2" Height="5" HorizontalAlignment="Stretch" Background="{StaticResource BgRootBrush}" />
+
+    <!-- Bottom Progress & Activity Console -->
+    <Border Grid.Row="3"
+            Background="{StaticResource BgPanelBrush}"
+            BorderBrush="{StaticResource BorderBrush}"
+            BorderThickness="0,1,0,0"
+            Padding="14,8">
+      <Grid>
+        <Grid.RowDefinitions>
+          <RowDefinition Height="Auto" />
+          <RowDefinition Height="Auto" />
+          <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <Grid Grid.Row="0" Margin="0,0,0,5">
+          <TextBlock x:Name="ProgressStatusText"
+                     Text="Idle"
+                     Foreground="{StaticResource TextSecondaryBrush}"
+                     FontSize="12" />
+          <StackPanel Orientation="Horizontal" HorizontalAlignment="Right">
+            <Button Content="Copy Log" Padding="8,2" FontSize="11" Margin="0,0,6,0" Click="CopyLogButton_Click" />
+            <Button Content="Clear Log" Padding="8,2" FontSize="11" Click="ClearLogButton_Click" />
+          </StackPanel>
+        </Grid>
+
+        <ProgressBar x:Name="DownloadProgressBar"
+                     Grid.Row="1"
+                     Minimum="0"
+                     Maximum="100"
+                     Value="0"
+                     Margin="0,0,0,6" />
+
+        <TextBox x:Name="LogTextBox"
+                 Grid.Row="2"
+                 IsReadOnly="True"
+                 AcceptsReturn="True"
+                 VerticalScrollBarVisibility="Auto"
+                 HorizontalScrollBarVisibility="Auto"
+                 FontFamily="Consolas"
+                 FontSize="12"
+                 Background="#0B0F15"
+                 Foreground="#C8D3E0"
+                 Padding="8"
+                 VerticalContentAlignment="Top" />
+      </Grid>
+    </Border>
+  </Grid>
+</Window>

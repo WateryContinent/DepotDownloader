@@ -1,0 +1,138 @@
+<Window x:Class="DepotDownloader.Gui.Views.LoginWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Sign In to Steam"
+        Width="470"
+        SizeToContent="Height"
+        WindowStartupLocation="CenterOwner"
+        ResizeMode="NoResize"
+        ShowInTaskbar="False">
+  <Border Padding="20" Background="{StaticResource BgPanelBrush}">
+    <StackPanel>
+      <TextBlock Text="Connect to Steam"
+                 FontSize="18"
+                 FontWeight="SemiBold"
+                 Margin="0,0,0,4" />
+      <TextBlock Text="Sign in with your Steam account for owned games and older manifests, or connect anonymously for public/dedicated server depots."
+                 Foreground="{StaticResource TextSecondaryBrush}"
+                 TextWrapping="Wrap"
+                 Margin="0,0,0,14" />
+
+      <TabControl x:Name="AuthTabs" Background="{StaticResource BgRootBrush}" Margin="0,0,0,14">
+        <TabItem Header="Username &amp; Password">
+          <StackPanel Margin="14">
+            <Grid Margin="0,0,0,10" x:Name="SavedAccountPanel">
+              <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+              </Grid.ColumnDefinitions>
+              <StackPanel Grid.Column="0" Margin="0,0,8,0">
+                <TextBlock Text="Saved Accounts" Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" Margin="0,0,0,4" />
+                <ComboBox x:Name="SavedAccountsCombo" SelectionChanged="SavedAccountsCombo_SelectionChanged" />
+              </StackPanel>
+              <Button Grid.Column="1"
+                      Content="Forget Token"
+                      VerticalAlignment="Bottom"
+                      Click="ForgetTokenButton_Click" />
+            </Grid>
+
+            <TextBlock Text="Steam Username" Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" Margin="0,0,0,4" />
+            <TextBox x:Name="UsernameTextBox" Margin="0,0,0,10" TextChanged="UsernameTextBox_TextChanged" />
+
+            <Grid Margin="0,0,0,4">
+              <TextBlock Text="Password" Foreground="{StaticResource TextSecondaryBrush}" FontSize="12" />
+              <TextBlock x:Name="SavedTokenHint"
+                         Text="Saved login token will be used (password optional)"
+                         Foreground="{StaticResource AccentBlueBrush}"
+                         FontSize="11"
+                         HorizontalAlignment="Right"
+                         Visibility="Collapsed" />
+            </Grid>
+            <PasswordBox x:Name="PasswordBox" Margin="0,0,0,12" KeyDown="PasswordBox_KeyDown" />
+
+            <CheckBox x:Name="RememberPasswordCheck"
+                      Content="Remember login token for future sessions"
+                      IsChecked="True"
+                      Margin="0,0,0,6" />
+            <CheckBox x:Name="SkipMobileConfirmCheck"
+                      Content="Prefer 2FA code instead of Steam Mobile App approval"
+                      Margin="0,0,0,14" />
+
+            <Button x:Name="CredentialsSignInButton"
+                    Content="Sign In to Steam"
+                    Style="{StaticResource PrimaryButtonStyle}"
+                    Height="36"
+                    Click="CredentialsSignInButton_Click" />
+          </StackPanel>
+        </TabItem>
+
+        <TabItem Header="QR Code Login">
+          <StackPanel Margin="14" HorizontalAlignment="Center" Width="380">
+            <TextBlock Text="Scan with the Steam Mobile App to sign in without entering a password."
+                       Foreground="{StaticResource TextSecondaryBrush}"
+                       TextWrapping="Wrap"
+                       TextAlignment="Center"
+                       Margin="0,0,0,10" />
+
+            <CheckBox x:Name="QrRememberCheck"
+                      Content="Remember login token for future sessions"
+                      IsChecked="True"
+                      HorizontalAlignment="Center"
+                      Margin="0,0,0,12" />
+
+            <Border Background="White"
+                    CornerRadius="6"
+                    Padding="10"
+                    Width="210"
+                    Height="210"
+                    HorizontalAlignment="Center"
+                    Margin="0,0,0,12">
+              <Grid>
+                <Image x:Name="QrImage" Stretch="Uniform" />
+                <TextBlock x:Name="QrPlaceholderText"
+                           Text="Click below to generate a QR code"
+                           Foreground="#333333"
+                           TextWrapping="Wrap"
+                           TextAlignment="Center"
+                           VerticalAlignment="Center"
+                           HorizontalAlignment="Center" />
+              </Grid>
+            </Border>
+
+            <Button x:Name="StartQrButton"
+                    Content="Generate QR Code"
+                    Style="{StaticResource PrimaryButtonStyle}"
+                    Height="36"
+                    Click="StartQrButton_Click" />
+          </StackPanel>
+        </TabItem>
+      </TabControl>
+
+      <Border x:Name="StatusPanel"
+              Visibility="Collapsed"
+              Background="{StaticResource BgCardBrush}"
+              BorderBrush="{StaticResource BorderBrush}"
+              BorderThickness="1"
+              CornerRadius="4"
+              Padding="10,8"
+              Margin="0,0,0,12">
+        <TextBlock x:Name="StatusText"
+                   Text="Connecting..."
+                   Foreground="{StaticResource TextSecondaryBrush}"
+                   TextWrapping="Wrap" />
+      </Border>
+
+      <Grid>
+        <Button x:Name="AnonymousButton"
+                Content="Connect Anonymously"
+                HorizontalAlignment="Left"
+                Click="AnonymousButton_Click" />
+        <Button x:Name="CancelButton"
+                Content="Cancel"
+                Width="90"
+                HorizontalAlignment="Right"
+                Click="CancelButton_Click" />
+      </Grid>
+    </StackPanel>
+  </Border>
+</Window>
