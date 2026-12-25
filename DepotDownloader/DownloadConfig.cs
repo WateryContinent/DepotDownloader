@@ -13,6 +13,7 @@ namespace DepotDownloader
         public bool DownloadAllArchs { get; set; }
         public bool DownloadAllLanguages { get; set; }
         public bool DownloadManifestOnly { get; set; }
+        public FileRange Range { get; set; }
         public string InstallDirectory { get; set; }
 
         public bool UsingFileList { get; set; }

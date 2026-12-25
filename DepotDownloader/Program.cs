@@ -96,6 +96,27 @@ namespace DepotDownloader
 
             var fileList = GetParameter<string>(args, "-filelist");
 
+            if (HasParameter(args, "-range-file") || HasParameter(args, "-range-offset")
+                || HasParameter(args, "-range-length") || HasParameter(args, "-range-output"))
+            {
+                var rangeFile = GetParameter<string>(args, "-range-file");
+                var rangeOffset = GetParameter<string>(args, "-range-offset");
+                var rangeLength = GetParameter<string>(args, "-range-length");
+                var rangeOutput = GetParameter<string>(args, "-range-output");
+                if (string.IsNullOrWhiteSpace(rangeFile) || rangeFile.StartsWith('-') || !ulong.TryParse(rangeOffset, NumberStyles.None, CultureInfo.InvariantCulture, out var start)
+                    || !ulong.TryParse(rangeLength, NumberStyles.None, CultureInfo.InvariantCulture, out var length)
+                    || length == 0 || start > long.MaxValue || length > (ulong)long.MaxValue - start
+                    || string.IsNullOrWhiteSpace(rangeOutput) || rangeOutput.StartsWith('-') || rangeOutput is "." or ".."
+                    || rangeOutput.Contains('/') || rangeOutput.Contains('\\') || rangeOutput.IndexOfAny(Path.GetInvalidFileNameChars()) >= 0
+                    || fileList != null || ContentDownloader.Config.DownloadManifestOnly)
+                {
+                    Console.WriteLine("Error: Range mode requires -range-file, -range-offset, -range-length and -range-output (a new filename), without -filelist or -manifest-only.");
+                    return 1;
+                }
+
+                ContentDownloader.Config.Range = new FileRange(rangeFile.Replace('\\', '/'), start, length, rangeOutput);
+            }
+
             if (fileList != null)
             {
                 const string RegexPrefix = "regex:";
@@ -168,6 +189,12 @@ namespace DepotDownloader
 
             var pubFile = GetParameter(args, "-pubfile", ContentDownloader.INVALID_MANIFEST_ID);
             var ugcId = GetParameter(args, "-ugc", ContentDownloader.INVALID_MANIFEST_ID);
+            if (ContentDownloader.Config.Range != null && (pubFile != ContentDownloader.INVALID_MANIFEST_ID || ugcId != ContentDownloader.INVALID_MANIFEST_ID))
+            {
+                Console.WriteLine("Error: Range mode requires a normal depot manifest, not workshop or UGC content.");
+                return 1;
+            }
+
             if (pubFile != ContentDownloader.INVALID_MANIFEST_ID)
             {
                 #region Pubfile Downloading
@@ -291,6 +318,12 @@ namespace DepotDownloader
 
                 var depotIdList = GetParameterList<uint>(args, "-depot");
                 var manifestIdList = GetParameterList<ulong>(args, "-manifest");
+                if (ContentDownloader.Config.Range != null && (depotIdList.Count != 1 || manifestIdList.Count != 1 || manifestIdList[0] == ContentDownloader.INVALID_MANIFEST_ID))
+                {
+                    Console.WriteLine("Error: Range mode requires exactly one explicit -depot and -manifest.");
+                    return 1;
+                }
+
                 if (manifestIdList.Count > 0)
                 {
                     if (depotIdList.Count != manifestIdList.Count)
@@ -512,6 +545,10 @@ namespace DepotDownloader
             Console.WriteLine("  -dir <installdir>        - the directory in which to place downloaded files.");
             Console.WriteLine("  -filelist <file.txt>     - the name of a local file that contains a list of files to download (from the manifest).");
             Console.WriteLine("                             prefix file path with `regex:` if you want to match with regex. each file path should be on their own line.");
+            Console.WriteLine("  -range-file <path>       - download part of one exact manifest file; requires the three options below and an explicit depot and manifest.");
+            Console.WriteLine("  -range-offset <bytes>    - zero-based offset in the uncompressed file, decimal.");
+            Console.WriteLine("  -range-length <bytes>    - number of bytes to save, decimal.");
+            Console.WriteLine("  -range-output <filename> - new output filename under -dir; never replaces an existing file.");
             Console.WriteLine();
             Console.WriteLine("  -validate                - include checksum verification of files already downloaded");
             Console.WriteLine("  -manifest-only           - downloads a human readable manifest for any depots that would be downloaded.");

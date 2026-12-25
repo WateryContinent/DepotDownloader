@@ -45,6 +45,23 @@ By default it will use anonymous account ([view which apps are available on it h
 To use your account, specify the `-username <username>` parameter. Password will be asked interactively if you do
 not use specify the `-password` parameter.
 
+### Downloading a byte range from one file
+
+Use a byte range when you need only part of a large file (for example, a streamed
+asset in an archive). Specify an exact file path, depot and manifest, and a
+zero-based byte offset and length in the **uncompressed** file.
+
+```sh
+./DepotDownloader -app 730 -depot 731 -manifest YOUR_MANIFEST_ID -qr -dir range-output -range-file "path/to/file.bin" -range-offset 1048576 -range-length 4096 -range-output chunk.bin
+```
+
+The downloader requests only the Steam chunks that overlap the range, trims the
+boundary chunks, and saves exactly the requested bytes. It never preallocates
+the full file or marks the depot installed. The output filename must be new.
+Authentication and Steam's manifest/depot access rules are unchanged.
+Range mode cannot be combined with `-filelist`, `-manifest-only`, or UGC downloads.
+Run the offline range-selection checks with `dotnet run --project tests/RangeTests`.
+
 ### Downloading a workshop item using pubfile id
 ```powershell
 ./DepotDownloader -app <id> -pubfile <id> [-username <username> [-password <password>]]
@@ -97,6 +114,10 @@ Parameter               | Description
 `-lowviolence`          | download low violence depots when `-app` is used.
 `-dir <installdir>`     | the directory in which to place downloaded files.
 `-filelist <file.txt>`  | the name of a local file that contains a list of files to download (from the manifest). prefix file path with `regex:` if you want to match with regex. each file path should be on their own line.
+`-range-file <path>`    | exact manifest file path for byte-range mode.
+`-range-offset <bytes>` | zero-based byte offset in the uncompressed file (decimal).
+`-range-length <bytes>` | positive number of bytes to save (decimal).
+`-range-output <name>`  | new output filename under the selected download directory.
 `-validate`             | include checksum verification of files already downloaded.
 `-manifest-only`        | downloads a human readable manifest for any depots that would be downloaded.
 `-cellid <#>`           | the overridden CellID of the content server to download from.

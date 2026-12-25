@@ -701,6 +701,11 @@ namespace DepotDownloader
 
         private static async Task DownloadSteam3Async(List<DepotDownloadInfo> depots)
         {
+            if (Config.Range != null && depots.Count != 1)
+            {
+                throw new ContentDownloaderException("Range mode requires exactly one accessible depot.");
+            }
+
             Ansi.Progress(Ansi.ProgressState.Indeterminate);
 
             await cdnPool.UpdateServerList();
@@ -763,9 +768,13 @@ namespace DepotDownloader
             var lastManifestId = INVALID_MANIFEST_ID;
             DepotConfigStore.Instance.InstalledManifestIDs.TryGetValue(depot.DepotId, out lastManifestId);
 
-            // In case we have an early exit, this will force equiv of verifyall next run.
-            DepotConfigStore.Instance.InstalledManifestIDs[depot.DepotId] = INVALID_MANIFEST_ID;
-            DepotConfigStore.Save();
+            // A byte range is not an installed depot and must not change its installation state.
+            if (Config.Range == null)
+            {
+                // In case we have an early exit, this will force equiv of verifyall next run.
+                DepotConfigStore.Instance.InstalledManifestIDs[depot.DepotId] = INVALID_MANIFEST_ID;
+                DepotConfigStore.Save();
+            }
 
             if (lastManifestId != INVALID_MANIFEST_ID)
             {
@@ -909,6 +918,12 @@ namespace DepotDownloader
             if (Config.DownloadManifestOnly)
             {
                 DumpManifestToTextFile(depot, newManifest);
+                return null;
+            }
+
+            if (Config.Range != null)
+            {
+                await DownloadFileRangeAsync(cts, depot, newManifest, downloadCounter);
                 return null;
             }
 
@@ -1223,6 +1238,172 @@ namespace DepotDownloader
             }
         }
 
+        private static async Task<int> DownloadChunkAsync(CancellationTokenSource cts, DepotDownloadInfo depot,
+            DepotManifest.ChunkData chunk, byte[] chunkBuffer)
+        {
+            var chunkID = Convert.ToHexString(chunk.ChunkID).ToLowerInvariant();
+            var written = 0;
+            do
+            {
+                cts.Token.ThrowIfCancellationRequested();
+
+                Server connection = null;
+
+                try
+                {
+                    connection = cdnPool.GetConnection();
+
+                    string cdnToken = null;
+                    if (steam3.CDNAuthTokens.TryGetValue((depot.DepotId, connection.Host), out var authTokenCallbackPromise))
+                    {
+                        var result = await authTokenCallbackPromise.Task;
+                        cdnToken = result.Token;
+                    }
+
+                    DebugLog.WriteLine("ContentDownloader", "Downloading chunk {0} from {1} with {2}", chunkID, connection, cdnPool.ProxyServer != null ? cdnPool.ProxyServer : "no proxy");
+                    written = await cdnPool.CDNClient.DownloadDepotChunkAsync(
+                        depot.DepotId,
+                        chunk,
+                        connection,
+                        chunkBuffer,
+                        depot.DepotKey,
+                        cdnPool.ProxyServer,
+                        cdnToken).ConfigureAwait(false);
+
+                    cdnPool.ReturnConnection(connection);
+
+                    break;
+                }
+                catch (TaskCanceledException)
+                {
+                    Console.WriteLine("Connection timeout downloading chunk {0}", chunkID);
+                    cdnPool.ReturnBrokenConnection(connection);
+                }
+                catch (SteamKitWebRequestException e)
+                {
+                    // If the CDN returned 403, attempt to get a cdn auth if we didn't yet,
+                    // if auth task already exists, make sure it didn't complete yet, so that it gets awaited above
+                    if (e.StatusCode == HttpStatusCode.Forbidden &&
+                        (!steam3.CDNAuthTokens.TryGetValue((depot.DepotId, connection.Host), out var authTokenCallbackPromise) || !authTokenCallbackPromise.Task.IsCompleted))
+                    {
+                        await steam3.RequestCDNAuthToken(depot.AppId, depot.DepotId, connection);
+
+                        cdnPool.ReturnConnection(connection);
+
+                        continue;
+                    }
+
+                    cdnPool.ReturnBrokenConnection(connection);
+
+                    if (e.StatusCode == HttpStatusCode.Unauthorized || e.StatusCode == HttpStatusCode.Forbidden)
+                    {
+                        Console.WriteLine("Encountered {1} for chunk {0}. Aborting.", chunkID, (int)e.StatusCode);
+                        break;
+                    }
+
+                    Console.WriteLine("Encountered error downloading chunk {0}: {1}", chunkID, e.StatusCode);
+                }
+                catch (OperationCanceledException)
+                {
+                    break;
+                }
+                catch (Exception e)
+                {
+                    cdnPool.ReturnBrokenConnection(connection);
+                    Console.WriteLine("Encountered unexpected error downloading chunk {0}: {1}", chunkID, e.Message);
+                }
+            } while (written == 0);
+
+            if (written == 0)
+            {
+                Console.WriteLine("Failed to find any server with chunk {0} for depot {1}. Aborting.", chunkID, depot.DepotId);
+                cts.Cancel();
+            }
+
+            // Throw the cancellation exception if requested so that this task is marked failed
+            cts.Token.ThrowIfCancellationRequested();
+
+            return written;
+        }
+
+        private static async Task DownloadFileRangeAsync(CancellationTokenSource cts, DepotDownloadInfo depot,
+            DepotManifest manifest, GlobalDownloadCounter counter)
+        {
+            var range = Config.Range;
+            var files = manifest.Files.Where(file =>
+                !file.Flags.HasFlag(EDepotFileFlag.Directory)
+                && string.Equals(file.FileName.Replace('\\', '/'), range.FileName, StringComparison.OrdinalIgnoreCase)).ToArray();
+            if (files.Length != 1)
+            {
+                throw new ContentDownloaderException("Range file was not uniquely found in this manifest.");
+            }
+
+            var file = files[0];
+            List<FileRange.Slice<DepotManifest.ChunkData>> slices;
+            try
+            {
+                slices = range.SelectChunks(file.TotalSize, file.Chunks, chunk => chunk.Offset, chunk => chunk.UncompressedLength);
+            }
+            catch (ArgumentException ex)
+            {
+                throw new ContentDownloaderException(ex.Message);
+            }
+
+            var outputPath = Path.Combine(depot.InstallDir, range.OutputName);
+            if (File.Exists(outputPath) || Directory.Exists(outputPath))
+            {
+                throw new ContentDownloaderException($"Range output already exists: {outputPath}");
+            }
+
+            var tempPath = outputPath + "." + Guid.NewGuid().ToString("N") + ".partial";
+            counter.completeDownloadSize = (ulong)slices.Sum(slice => (long)slice.Chunk.UncompressedLength);
+            Console.WriteLine("Downloading {0} Steam chunks ({1:N0} uncompressed bytes) for the requested {2:N0}-byte range.",
+                slices.Count, counter.completeDownloadSize, range.Length);
+            try
+            {
+                using (var output = new FileStream(tempPath, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+                {
+                    foreach (var slice in slices)
+                    {
+                        var chunk = slice.Chunk;
+                        var buffer = ArrayPool<byte>.Shared.Rent((int)chunk.UncompressedLength);
+                        try
+                        {
+                            var written = await DownloadChunkAsync(cts, depot, chunk, buffer);
+                            if ((ulong)written != chunk.UncompressedLength)
+                            {
+                                throw new ContentDownloaderException("Steam returned an incomplete chunk.");
+                            }
+
+                            await output.WriteAsync(buffer.AsMemory(slice.Skip, slice.Count), cts.Token);
+                            counter.totalBytesCompressed += chunk.CompressedLength;
+                            counter.totalBytesUncompressed += chunk.UncompressedLength;
+                            Ansi.Progress(counter.totalBytesUncompressed, counter.completeDownloadSize);
+                        }
+                        finally
+                        {
+                            ArrayPool<byte>.Shared.Return(buffer);
+                        }
+                    }
+
+                    if ((ulong)output.Length != range.Length)
+                    {
+                        throw new ContentDownloaderException("Downloaded range has the wrong length.");
+                    }
+                }
+
+                File.Move(tempPath, outputPath);
+                Console.WriteLine("Saved {0:N0} bytes to {1}", range.Length, outputPath);
+            }
+            finally
+            {
+                if (File.Exists(tempPath))
+                {
+                    File.Delete(tempPath);
+                }
+            }
+        }
+
         private static async Task DownloadSteam3AsyncDepotFileChunk(
             CancellationTokenSource cts,
             GlobalDownloadCounter downloadCounter,
@@ -1236,93 +1417,12 @@ namespace DepotDownloader
             var depot = depotFilesData.depotDownloadInfo;
             var depotDownloadCounter = depotFilesData.depotCounter;
 
-            var chunkID = Convert.ToHexString(chunk.ChunkID).ToLowerInvariant();
-
             var written = 0;
             var chunkBuffer = ArrayPool<byte>.Shared.Rent((int)chunk.UncompressedLength);
 
             try
             {
-                do
-                {
-                    cts.Token.ThrowIfCancellationRequested();
-
-                    Server connection = null;
-
-                    try
-                    {
-                        connection = cdnPool.GetConnection();
-
-                        string cdnToken = null;
-                        if (steam3.CDNAuthTokens.TryGetValue((depot.DepotId, connection.Host), out var authTokenCallbackPromise))
-                        {
-                            var result = await authTokenCallbackPromise.Task;
-                            cdnToken = result.Token;
-                        }
-
-                        DebugLog.WriteLine("ContentDownloader", "Downloading chunk {0} from {1} with {2}", chunkID, connection, cdnPool.ProxyServer != null ? cdnPool.ProxyServer : "no proxy");
-                        written = await cdnPool.CDNClient.DownloadDepotChunkAsync(
-                            depot.DepotId,
-                            chunk,
-                            connection,
-                            chunkBuffer,
-                            depot.DepotKey,
-                            cdnPool.ProxyServer,
-                            cdnToken).ConfigureAwait(false);
-
-                        cdnPool.ReturnConnection(connection);
-
-                        break;
-                    }
-                    catch (TaskCanceledException)
-                    {
-                        Console.WriteLine("Connection timeout downloading chunk {0}", chunkID);
-                        cdnPool.ReturnBrokenConnection(connection);
-                    }
-                    catch (SteamKitWebRequestException e)
-                    {
-                        // If the CDN returned 403, attempt to get a cdn auth if we didn't yet,
-                        // if auth task already exists, make sure it didn't complete yet, so that it gets awaited above
-                        if (e.StatusCode == HttpStatusCode.Forbidden &&
-                            (!steam3.CDNAuthTokens.TryGetValue((depot.DepotId, connection.Host), out var authTokenCallbackPromise) || !authTokenCallbackPromise.Task.IsCompleted))
-                        {
-                            await steam3.RequestCDNAuthToken(depot.AppId, depot.DepotId, connection);
-
-                            cdnPool.ReturnConnection(connection);
-
-                            continue;
-                        }
-
-                        cdnPool.ReturnBrokenConnection(connection);
-
-                        if (e.StatusCode == HttpStatusCode.Unauthorized || e.StatusCode == HttpStatusCode.Forbidden)
-                        {
-                            Console.WriteLine("Encountered {1} for chunk {0}. Aborting.", chunkID, (int)e.StatusCode);
-                            break;
-                        }
-
-                        Console.WriteLine("Encountered error downloading chunk {0}: {1}", chunkID, e.StatusCode);
-                    }
-                    catch (OperationCanceledException)
-                    {
-                        break;
-                    }
-                    catch (Exception e)
-                    {
-                        cdnPool.ReturnBrokenConnection(connection);
-                        Console.WriteLine("Encountered unexpected error downloading chunk {0}: {1}", chunkID, e.Message);
-                    }
-                } while (written == 0);
-
-                if (written == 0)
-                {
-                    Console.WriteLine("Failed to find any server with chunk {0} for depot {1}. Aborting.", chunkID, depot.DepotId);
-                    cts.Cancel();
-                }
-
-                // Throw the cancellation exception if requested so that this task is marked failed
-                cts.Token.ThrowIfCancellationRequested();
-
+                written = await DownloadChunkAsync(cts, depot, chunk, chunkBuffer);
                 try
                 {
                     await fileStreamData.fileLock.WaitAsync().ConfigureAwait(false);
