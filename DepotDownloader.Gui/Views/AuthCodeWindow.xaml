@@ -6,6 +6,10 @@
         SizeToContent="Height"
         WindowStartupLocation="CenterOwner"
         ResizeMode="NoResize"
+        Background="{StaticResource BgPanelBrush}"
+        Foreground="{StaticResource TextPrimaryBrush}"
+        FontFamily="Segoe UI"
+        FontSize="13"
         ShowInTaskbar="False">
   <Border Padding="20" Background="{StaticResource BgPanelBrush}">
     <StackPanel>

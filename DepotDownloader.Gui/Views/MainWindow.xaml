@@ -6,8 +6,14 @@
         Height="860"
         MinWidth="1000"
         MinHeight="680"
+        Background="{StaticResource BgRootBrush}"
+        Foreground="{StaticResource TextPrimaryBrush}"
+        FontFamily="Segoe UI"
+        FontSize="13"
+        UseLayoutRounding="True"
+        SnapsToDevicePixels="True"
         WindowStartupLocation="CenterScreen">
-  <Grid>
+  <Grid Background="{StaticResource BgRootBrush}">
     <Grid.RowDefinitions>
       <RowDefinition Height="58" />
       <RowDefinition Height="*" />
