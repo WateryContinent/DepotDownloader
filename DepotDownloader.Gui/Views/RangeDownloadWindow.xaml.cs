@@ -5,6 +5,7 @@ using System.Globalization;
 using System.IO;
 using System.Windows;
 using DepotDownloader.Gui.Models;
+using DepotDownloader.Gui.Services;
 
 namespace DepotDownloader.Gui.Views
 {
@@ -19,6 +20,7 @@ namespace DepotDownloader.Gui.Views
         public RangeDownloadWindow(string fileName, ulong totalSize)
         {
             InitializeComponent();
+            WindowThemeHelper.EnableDarkTitleBar(this);
             totalFileSize = totalSize;
             FileHeaderText.Text = $"{fileName} ({Formatting.FormatBytes(totalSize)} / {totalSize:N0} bytes)";
             LengthTextBox.Text = totalSize > 4096 ? "4096" : totalSize.ToString(CultureInfo.InvariantCulture);

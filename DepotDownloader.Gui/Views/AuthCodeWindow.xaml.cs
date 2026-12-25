@@ -3,6 +3,7 @@
 
 using System.Windows;
 using System.Windows.Input;
+using DepotDownloader.Gui.Services;
 
 namespace DepotDownloader.Gui.Views
 {
@@ -13,6 +14,7 @@ namespace DepotDownloader.Gui.Views
         public AuthCodeWindow(string title, string prompt, bool previousCodeWasIncorrect)
         {
             InitializeComponent();
+            WindowThemeHelper.EnableDarkTitleBar(this);
             TitleText.Text = title;
             PromptText.Text = prompt;
             ErrorBanner.Visibility = previousCodeWasIncorrect ? Visibility.Visible : Visibility.Collapsed;

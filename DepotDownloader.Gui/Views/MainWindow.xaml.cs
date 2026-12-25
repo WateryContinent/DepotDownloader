@@ -50,12 +50,17 @@ namespace DepotDownloader.Gui.Views
         private DateTime lastSpeedSampleTime = DateTime.MinValue;
         private double currentSpeedBytesPerSec;
 
+        private bool isLogCollapsed;
+
         public MainWindow()
         {
             InitializeComponent();
+            WindowThemeHelper.EnableDarkTitleBar(this);
 
-            var version = typeof(ContentDownloader).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "3.4.0";
-            VersionText.Text = $"v{version}";
+            var rawVersion = typeof(ContentDownloader).Assembly.GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion ?? "3.4.0";
+            var plusIndex = rawVersion.IndexOf('+');
+            var shortVersion = plusIndex > 0 ? rawVersion[..plusIndex] : rawVersion;
+            VersionText.Text = $"v{shortVersion}";
 
             SearchResultsList.ItemsSource = searchResults;
             BranchComboBox.ItemsSource = branches;
@@ -250,8 +255,12 @@ namespace DepotDownloader.Gui.Views
         private void StoreModeButton_Click(object sender, RoutedEventArgs e)
         {
             isLibraryMode = false;
+            StoreModeButton.ClearValue(BackgroundProperty);
+            StoreModeButton.ClearValue(BorderThicknessProperty);
             StoreModeButton.Style = (Style)FindResource("PrimaryButtonStyle");
             LibraryModeButton.Style = (Style)FindResource(typeof(Button));
+            LibraryModeButton.Background = Brushes.Transparent;
+            LibraryModeButton.BorderThickness = new Thickness(0);
             SearchHintText.Text = "Search Steam games by name or jump directly to an AppID.";
         }
 
@@ -274,8 +283,12 @@ namespace DepotDownloader.Gui.Views
             }
 
             isLibraryMode = true;
+            LibraryModeButton.ClearValue(BackgroundProperty);
+            LibraryModeButton.ClearValue(BorderThicknessProperty);
             LibraryModeButton.Style = (Style)FindResource("PrimaryButtonStyle");
             StoreModeButton.Style = (Style)FindResource(typeof(Button));
+            StoreModeButton.Background = Brushes.Transparent;
+            StoreModeButton.BorderThickness = new Thickness(0);
             SearchHintText.Text = "Filtering apps owned by your Steam account.";
 
             await LoadOwnedLibraryAsync();
@@ -536,14 +549,17 @@ namespace DepotDownloader.Gui.Views
                 AccessBadgeText.Text = details.IsFreeToDownload ? "Free to Download" : "Accessible";
                 AccessBadgeText.Foreground = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#88DF9B"));
                 ClaimFreeLicenseButton.Visibility = Visibility.Collapsed;
+                InlineSignInPromptButton.Visibility = Visibility.Collapsed;
             }
             else
             {
+                var isAnon = ContentDownloader.Steam3?.IsAnonymous ?? true;
                 AccessBadge.Background = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#3D2225"));
                 AccessBadge.BorderBrush = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#873C44"));
-                AccessBadgeText.Text = "No License (Sign in or claim)";
+                AccessBadgeText.Text = isAnon ? "Requires Steam Sign-In" : "No License";
                 AccessBadgeText.Foreground = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#F2A0A8"));
-                ClaimFreeLicenseButton.Visibility = ContentDownloader.Steam3?.IsAnonymous == false ? Visibility.Visible : Visibility.Collapsed;
+                ClaimFreeLicenseButton.Visibility = !isAnon ? Visibility.Visible : Visibility.Collapsed;
+                InlineSignInPromptButton.Visibility = isAnon ? Visibility.Visible : Visibility.Collapsed;
             }
 
             AppBranchStatsText.Text = $"{details.Branches.Count} branches • {details.Depots.Count} depots" +
@@ -1399,6 +1415,25 @@ namespace DepotDownloader.Gui.Views
                 ? Path.GetFullPath("depots")
                 : InstallDirTextBox.Text.Trim();
             DownloadDestinationSummaryText.Text = $"Destination: {dest}";
+        }
+
+        private void ToggleLogButton_Click(object sender, RoutedEventArgs e)
+        {
+            isLogCollapsed = !isLogCollapsed;
+            if (isLogCollapsed)
+            {
+                LogTextBox.Visibility = Visibility.Collapsed;
+                LogRowDefinition.MinHeight = 58;
+                LogRowDefinition.Height = new GridLength(58);
+                ToggleLogButton.Content = "Show Log";
+            }
+            else
+            {
+                LogTextBox.Visibility = Visibility.Visible;
+                LogRowDefinition.MinHeight = 110;
+                LogRowDefinition.Height = new GridLength(175);
+                ToggleLogButton.Content = "Hide Log";
+            }
         }
 
         private void CopyLogButton_Click(object sender, RoutedEventArgs e)

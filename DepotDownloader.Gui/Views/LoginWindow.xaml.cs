@@ -9,6 +9,7 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media.Imaging;
+using DepotDownloader.Gui.Services;
 using QRCoder;
 
 namespace DepotDownloader.Gui.Views
@@ -20,6 +21,7 @@ namespace DepotDownloader.Gui.Views
         public LoginWindow()
         {
             InitializeComponent();
+            WindowThemeHelper.EnableDarkTitleBar(this);
             LoadSavedAccounts();
             Closing += LoginWindow_Closing;
         }
