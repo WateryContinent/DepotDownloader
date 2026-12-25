@@ -31,8 +31,8 @@ namespace DepotDownloader.Gui.Services
                     var useDark = 1;
                     _ = DwmSetWindowAttribute(hwnd, DwmwaUseImmersiveDarkMode, ref useDark, sizeof(int));
 
-                    // COLORREF is 0x00BBGGRR -> match #131922 (R=0x13, G=0x19, B=0x22)
-                    var captionColor = 0x00221913;
+                    // COLORREF is 0x00BBGGRR -> match #14181E (R=0x14, G=0x18, B=0x1E)
+                    var captionColor = 0x001E1814;
                     _ = DwmSetWindowAttribute(hwnd, DwmwaCaptionColor, ref captionColor, sizeof(int));
                 }
                 catch

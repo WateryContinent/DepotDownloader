@@ -255,13 +255,14 @@ namespace DepotDownloader.Gui.Views
         private void StoreModeButton_Click(object sender, RoutedEventArgs e)
         {
             isLibraryMode = false;
-            StoreModeButton.ClearValue(BackgroundProperty);
-            StoreModeButton.ClearValue(BorderThicknessProperty);
-            StoreModeButton.Style = (Style)FindResource("PrimaryButtonStyle");
-            LibraryModeButton.Style = (Style)FindResource(typeof(Button));
-            LibraryModeButton.Background = Brushes.Transparent;
-            LibraryModeButton.BorderThickness = new Thickness(0);
-            SearchHintText.Text = "Search Steam games by name or jump directly to an AppID.";
+            StoreModeButton.BorderBrush = (Brush)FindResource("AccentBlueBrush");
+            StoreModeButton.Foreground = (Brush)FindResource("TextPrimaryBrush");
+            StoreModeButton.FontWeight = FontWeights.SemiBold;
+
+            LibraryModeButton.BorderBrush = Brushes.Transparent;
+            LibraryModeButton.Foreground = (Brush)FindResource("TextSecondaryBrush");
+            LibraryModeButton.FontWeight = FontWeights.Normal;
+            SearchHintText.Text = "Search Steam games by name or jump to an AppID.";
         }
 
         private async void LibraryModeButton_Click(object sender, RoutedEventArgs e)
@@ -283,12 +284,13 @@ namespace DepotDownloader.Gui.Views
             }
 
             isLibraryMode = true;
-            LibraryModeButton.ClearValue(BackgroundProperty);
-            LibraryModeButton.ClearValue(BorderThicknessProperty);
-            LibraryModeButton.Style = (Style)FindResource("PrimaryButtonStyle");
-            StoreModeButton.Style = (Style)FindResource(typeof(Button));
-            StoreModeButton.Background = Brushes.Transparent;
-            StoreModeButton.BorderThickness = new Thickness(0);
+            LibraryModeButton.BorderBrush = (Brush)FindResource("AccentBlueBrush");
+            LibraryModeButton.Foreground = (Brush)FindResource("TextPrimaryBrush");
+            LibraryModeButton.FontWeight = FontWeights.SemiBold;
+
+            StoreModeButton.BorderBrush = Brushes.Transparent;
+            StoreModeButton.Foreground = (Brush)FindResource("TextSecondaryBrush");
+            StoreModeButton.FontWeight = FontWeights.Normal;
             SearchHintText.Text = "Filtering apps owned by your Steam account.";
 
             await LoadOwnedLibraryAsync();
@@ -544,20 +546,16 @@ namespace DepotDownloader.Gui.Views
 
             if (details.HasAccess)
             {
-                AccessBadge.Background = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#1B3A26"));
-                AccessBadge.BorderBrush = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#366E47"));
                 AccessBadgeText.Text = details.IsFreeToDownload ? "Free to Download" : "Accessible";
-                AccessBadgeText.Foreground = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#88DF9B"));
+                AccessBadgeText.Foreground = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#5EB870"));
                 ClaimFreeLicenseButton.Visibility = Visibility.Collapsed;
                 InlineSignInPromptButton.Visibility = Visibility.Collapsed;
             }
             else
             {
                 var isAnon = ContentDownloader.Steam3?.IsAnonymous ?? true;
-                AccessBadge.Background = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#3D2225"));
-                AccessBadge.BorderBrush = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#873C44"));
                 AccessBadgeText.Text = isAnon ? "Requires Steam Sign-In" : "No License";
-                AccessBadgeText.Foreground = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#F2A0A8"));
+                AccessBadgeText.Foreground = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#D98282"));
                 ClaimFreeLicenseButton.Visibility = !isAnon ? Visibility.Visible : Visibility.Collapsed;
                 InlineSignInPromptButton.Visibility = isAnon ? Visibility.Visible : Visibility.Collapsed;
             }
@@ -1423,15 +1421,15 @@ namespace DepotDownloader.Gui.Views
             if (isLogCollapsed)
             {
                 LogTextBox.Visibility = Visibility.Collapsed;
-                LogRowDefinition.MinHeight = 58;
-                LogRowDefinition.Height = new GridLength(58);
+                LogRowDefinition.MinHeight = 46;
+                LogRowDefinition.Height = new GridLength(46);
                 ToggleLogButton.Content = "Show Log";
             }
             else
             {
                 LogTextBox.Visibility = Visibility.Visible;
-                LogRowDefinition.MinHeight = 110;
-                LogRowDefinition.Height = new GridLength(175);
+                LogRowDefinition.MinHeight = 96;
+                LogRowDefinition.Height = new GridLength(165);
                 ToggleLogButton.Content = "Hide Log";
             }
         }
